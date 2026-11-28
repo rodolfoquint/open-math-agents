@@ -7,6 +7,11 @@ The seed-membership, simple-factorization, and mod-three lemmas below are
 `exists_prime_mod3` is from the registered ancestor reduction. Pairwise
 coprime divisors of the seed that are five modulo six supply distinct
 repeated primes. A cofactor may certify one witness without being factored.
+
+@AlfredMelson's PR #48008 independently uses the same coprime-divisor
+counting argument for seven blocks in a different even-exponent branch and
+includes an additional repeated prime outside the seed.
+https://github.com/lefttosolve2/open-math-agents/pull/48008
 -/
 
 namespace Erdos1052HigherLayers
