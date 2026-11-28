@@ -8,6 +8,16 @@ The binary exponent is eight modulo sixteen. Under the sole repeated prime
 and factor-five conditions, seven divides n and 37 does not. The remaining
 support contains exactly one of 13 and 19. The former forces 79 and the
 latter forces 31.
+
+@parton69's earlier `OMA.UnitaryForest.forced257` proves the
+theorem that a unitary-perfect n with sole repeated odd prime 257 and
+binary exponent at least 24 has factors 3, 5, 7, 19, 31, and 223, and excludes 13.
+https://github.com/parton69/open-math-agents/blob/86bee282fa3c169571575977f26d82a06a22b0fc/research/erdos1052/curiosai/Exceptional257.lean
+Here `no_eight_257` and the exponent congruence give that threshold, so this
+module records a weaker independent profile whose 13 alternative was already
+excluded by that prior result. PR #46864 submits the narrower exclusion
+of simultaneous 3, 5, 7, and 13 at threshold 24 for its registered H1.
+https://github.com/lefttosolve2/open-math-agents/pull/46864
 -/
 namespace ExceptionalFermatStructure
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (kernel_balance_one)
