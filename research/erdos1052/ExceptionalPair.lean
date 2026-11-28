@@ -9,6 +9,15 @@ Load the pinned source below as module CurioSAIExceptional257. Its SHA-256 is
 https://github.com/parton69/open-math-agents/blob/86bee282fa3c169571575977f26d82a06a22b0fc/research/erdos1052/curiosai/Exceptional257.lean
 
 The 312 certificate terms below exclude simultaneous absence of 607 and 991.
+
+For the registered H2 in PR #42597, @RGerhardt-Pressmind had already obtained
+these alternatives. Their dyadic-exponent bound of 360 follows from the residue
+and factor-five assumptions of H2. Its multiple-of-32 hypothesis makes the
+exponent at 257 even. The source-profile and four-family theorems then apply.
+The proof here applies directly at dyadic exponent 24 with sole repeated 257.
+https://github.com/RGerhardt-Pressmind/open-math-agents/blob/ef6e2f8043d995be417efa156347e1829e8c22d2/research/Erdos1052/ExponentGap257.lean#L2128
+https://github.com/RGerhardt-Pressmind/open-math-agents/blob/1666eaf2a4755992932bf0059301f58806c972b6/research/Erdos1052/SupplierBranches257.lean#L5554
+https://github.com/RGerhardt-Pressmind/open-math-agents/blob/fb7a0cddd07f08b146562f3b32df718c61e572a8/research/Erdos1052/SupplierFrontier257.lean#L987
 -/
 namespace ExceptionalPairCertificate.neither
 open OMA.UnitaryForest
