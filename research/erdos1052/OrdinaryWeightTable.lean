@@ -18,7 +18,7 @@ open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (S_sq facts kernel_balance_one
   master_gen mersenne_bound zleaf_bound fiber_bound two_pow_of_no_odd_prime
   two_pow_mul_pow_of_odd_primes_eq one_add_le_B B_anti B_nonneg)
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1 (simple_of_unique_repeated)
-private theorem kk_le {z e a b : ℕ} (ha : 1 ≤ a) (hz : a ≤ z) (he : b ≤ e) :
+theorem kk_le {z e a b : ℕ} (ha : 1 ≤ a) (hz : a ≤ z) (he : b ≤ e) :
     (((1 + z ^ e : ℕ) : ℚ) / ((z ^ e : ℕ) : ℚ)) ≤ ((1 + a ^ b : ℕ) : ℚ) / ((a ^ b : ℕ) : ℚ) := by
   have hab : a ^ b ≤ z ^ e :=
     (Nat.pow_le_pow_left hz b).trans (Nat.pow_le_pow_right (by omega) he)
@@ -205,10 +205,13 @@ private theorem far_step {c N p : ℕ} {wp bc : ℚ} (hN : 2 ≤ N) (hNp : N ≤
     (1 + 1 / (c : ℚ)) * wp ≤ bc :=
   (mul_le_mul_of_nonneg_left (hwp.trans (B_anti hN hNp)) (by positivity)).trans hw
 
-private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
+/-- A version of the table of PR #44660 allowing the simple prime five
+to have a supplier. The factor u bounds the weight of every such supplier. -/
+theorem table_with_five_weight {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
     (hz : z.Prime) (hz17 : 17 ≤ z)
     (E : (2 ^ m + 1) * (1 + z ^ e) * ∏ p ∈ P, (p + 1) = 2 ^ (m + 1) * z ^ e * ∏ p ∈ P, p)
-    (hzP : z ∉ P) (h5P : 5 ∈ P) (h5c : ∀ p ∈ P, ¬ 5 ∣ p + 1) (b7 b13 b31 b61 b103 b127 : ℚ)
+    (hzP : z ∉ P) (h5P : 5 ∈ P) (u : ℚ) (hu1 : 1 ≤ u) (hu2 : u ≤ 5/4)
+    (h5c : ∀ p ∈ P, 5 ∣ p+1 → ((p:ℚ)+1)/((p:ℚ)-1) ≤ u) (b7 b13 b31 b61 b103 b127 : ℚ)
     (h7 : 1 ≤ b7 ∧ (7 ∈ P → 8 / 7 ≤ b7 ∧ b7 ≤ 4 / 3 ∧ (b7 = 4 / 3 ∨ (∀ p ∈ P, ¬ 7 ∣ p + 1) ∨
       (13 ∈ P ∧ 8 / 7 * b13 ≤ b7) ∨ (13 ∉ P ∧ 8 / 7 * (182 / 180) ≤ b7))))
     (h13 : 1 ≤ b13 ∧ (13 ∈ P → 14 / 13 ≤ b13 ∧ b13 ≤ 7 / 6 ∧ (b13 = 7 / 6 ∨
@@ -225,7 +228,7 @@ private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
       (∀ p ∈ P, ¬ 127 ∣ p + 1) ∨ 128 / 127 * (4064 / 4062) ≤ b127))) :
     ∃ L : Finset ℕ, L ⊆ P ∧ (∀ x ∈ L, ∀ c : ℕ, c.Prime → c ≠ 2 → c ∣ x + 1 → c = z) ∧
       (2 : ℚ) ≤ (1 + 1 / (2 : ℚ) ^ m) * (((1 + z ^ e : ℕ) : ℚ) / ((z ^ e : ℕ) : ℚ)) *
-        ((8 / 5 * b7 * b31 * b127 * (2048 / 2047)) *
+        (((8 / 5 * u) * b7 * b31 * b127 * (2048 / 2047)) *
           ∏ x ∈ L.filter (fun x => z ∣ x + 1), (((x : ℚ) + 1) / ((x : ℚ) - 1))) := by
   classical
   have hK : ∀ c : ℕ, c.Prime → c ∣ z ^ e → c ∈ ({z} : Finset ℕ) := fun c hc hcd =>
@@ -235,11 +238,11 @@ private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
     rw [Finset.mem_singleton]
     rintro rfl
     exact hzP hc
-  obtain ⟨β, hβ3, hβ5, hβ7, hβ13, hβ31, hβ61, hβ103, hβ127, hβ⟩ : ∃ β : ℕ → ℚ, β 3 = 8 / 5 ∧
-      β 5 = 6 / 5 ∧ β 7 = b7 ∧ β 13 = b13 ∧ β 31 = b31 ∧ β 61 = b61 ∧ β 103 = b103 ∧ β 127 = b127 ∧
+  obtain ⟨β, hβ3, hβ5, hβ7, hβ13, hβ31, hβ61, hβ103, hβ127, hβ⟩ : ∃ β : ℕ → ℚ, β 3 = (8 / 5 * u) ∧
+      β 5 = (6 / 5 * u) ∧ β 7 = b7 ∧ β 13 = b13 ∧ β 31 = b31 ∧ β 61 = b61 ∧ β 103 = b103 ∧ β 127 = b127 ∧
       ∀ x : ℕ, x ≠ 3 → x ≠ 5 → x ≠ 7 → x ≠ 13 → x ≠ 31 → x ≠ 61 → x ≠ 103 → x ≠ 127 →
         β x = ((x : ℚ) + 1) / ((x : ℚ) - 1) :=
-    ⟨fun x => if x = 3 then 8 / 5 else if x = 5 then 6 / 5 else if x = 7 then b7
+    ⟨fun x => if x = 3 then (8 / 5 * u) else if x = 5 then (6 / 5 * u) else if x = 7 then b7
       else if x = 13 then b13 else if x = 31 then b31 else if x = 61 then b61
       else if x = 103 then b103 else if x = 127 then b127 else ((x : ℚ) + 1) / ((x : ℚ) - 1),
       by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp,
@@ -247,9 +250,9 @@ private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
   have hBd : ∀ p ∈ P, 1 + 1 / (p : ℚ) ≤ β p ∧ β p ≤ ((p : ℚ) + 1) / ((p : ℚ) - 1) := by
     intro p hp
     by_cases e3 : p = 3
-    · subst e3; rw [hβ3]; norm_num
+    · subst e3; rw [hβ3]; norm_num; constructor <;> linarith
     by_cases e5 : p = 5
-    · subst e5; rw [hβ5]; norm_num
+    · subst e5; rw [hβ5]; norm_num; constructor <;> linarith
     by_cases e7 : p = 7
     · subst e7; obtain ⟨hlo, hhi, -⟩ := h7.2 hp; rw [hβ7]
       exact ⟨le_trans (by norm_num) hlo, le_trans hhi (by norm_num)⟩
@@ -286,8 +289,9 @@ private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
     rcases hsp c hne with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · have hp5 : p = 5 :=
         F3 3 Nat.prime_three (by norm_num) (hcz 3 hc) p hp 5 h5P hd (by norm_num)
-      rw [hp5, hβ5, hβ3]; norm_num
-    · exact absurd hd (h5c p hp)
+      rw [hp5, hβ5, hβ3]; norm_num; ring_nf; rfl
+    · rw [hβ5]
+      exact (mul_le_mul_of_nonneg_left (hwp.trans (h5c p hp hd)) (by positivity : (0:ℚ) ≤ 1+1/5)).trans (by ring_nf; rfl)
     · obtain ⟨-, -, hmenu⟩ := h7.2 hc
       rw [hβ7]
       rcases hmenu with heq | hcl | ⟨hnP, hw⟩ | ⟨hnn, hw⟩
@@ -363,20 +367,50 @@ private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
       obtain ⟨hxL, hxz⟩ := Finset.mem_filter.mp hx
       exact two_pow_of_no_odd_prime (fun c hc h2 hd => hxz (hleaf x hxL c hc h2 hd ▸ hd))
     · intro x hx; have hxL := (Finset.mem_filter.mp hx).1; exact ⟨hpos x hxL, hBq x hxL⟩
-    · rw [hβ3, hβ7, hβ31, hβ127]; exact ⟨by norm_num, h7.1, h31.1, h127.1⟩
+    · rw [hβ3, hβ7, hβ31, hβ127]; exact ⟨by linarith, h7.1, h31.1, h127.1⟩
   rw [hβ3, hβ7, hβ31, hβ127] at hM
   have hZ : ∏ x ∈ L.filter (fun x => z ∣ x + 1), β x ≤
       ∏ x ∈ L.filter (fun x => z ∣ x + 1), (((x : ℚ) + 1) / ((x : ℚ) - 1)) :=
     Finset.prod_le_prod (fun x hx => (hpos x (Finset.mem_filter.mp hx).1).le)
       (fun x hx => hBq x (Finset.mem_filter.mp hx).1)
-  have hX : ∏ x ∈ L, β x ≤ (8 / 5 * b7 * b31 * b127 * (2048 / 2047)) *
+  have hX : ∏ x ∈ L, β x ≤ ((8 / 5 * u) * b7 * b31 * b127 * (2048 / 2047)) *
       ∏ x ∈ L.filter (fun x => z ∣ x + 1), (((x : ℚ) + 1) / ((x : ℚ) - 1)) := by
     rw [← Finset.prod_filter_mul_prod_filter_not L (fun x => z ∣ x + 1) β, mul_comm]
     exact mul_le_mul hM hZ (Finset.prod_nonneg fun x hx => (hpos x (Finset.mem_filter.mp hx).1).le)
-      (by have := h7.1; have := h31.1; have := h127.1; positivity)
+      (by
+        have := h7.1
+        have := h31.1
+        have := h127.1
+        have hu : 0 ≤ u := by linarith
+        positivity)
   exact hmain.trans (mul_le_mul_of_nonneg_left hX (by positivity))
 
-private theorem table_close {m a0 : ℕ} {KK C Z KKb Zb : ℚ} (hm : a0 ≤ m)
+private theorem table_master {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
+    (hz : z.Prime) (hz17 : 17 ≤ z)
+    (E : (2 ^ m + 1) * (1 + z ^ e) * ∏ p ∈ P, (p + 1) = 2 ^ (m + 1) * z ^ e * ∏ p ∈ P, p)
+    (hzP : z ∉ P) (h5P : 5 ∈ P) (h5c : ∀ p ∈ P, ¬ 5 ∣ p + 1) (b7 b13 b31 b61 b103 b127 : ℚ)
+    (h7 : 1 ≤ b7 ∧ (7 ∈ P → 8 / 7 ≤ b7 ∧ b7 ≤ 4 / 3 ∧ (b7 = 4 / 3 ∨ (∀ p ∈ P, ¬ 7 ∣ p + 1) ∨
+      (13 ∈ P ∧ 8 / 7 * b13 ≤ b7) ∨ (13 ∉ P ∧ 8 / 7 * (182 / 180) ≤ b7))))
+    (h13 : 1 ≤ b13 ∧ (13 ∈ P → 14 / 13 ≤ b13 ∧ b13 ≤ 7 / 6 ∧ (b13 = 7 / 6 ∨
+      (∀ p ∈ P, ¬ 13 ∣ p + 1) ∨ (103 ∈ P ∧ 14 / 13 * b103 ≤ b13) ∨
+      (103 ∉ P ∧ 14 / 13 * (884 / 882) ≤ b13))))
+    (h31 : 1 ≤ b31 ∧ (31 ∈ P → 32 / 31 ≤ b31 ∧ b31 ≤ 16 / 15 ∧ (b31 = 16 / 15 ∨
+      (∀ p ∈ P, ¬ 31 ∣ p + 1) ∨ (61 ∈ P ∧ 32 / 31 * b61 ≤ b31) ∨
+      (61 ∉ P ∧ 32 / 31 * (992 / 990) ≤ b31))))
+    (h61 : 1 ≤ b61 ∧ (61 ∈ P → 62 / 61 ≤ b61 ∧ b61 ≤ 31 / 30 ∧ (b61 = 31 / 30 ∨
+      (∀ p ∈ P, ¬ 61 ∣ p + 1) ∨ 62 / 61 * (488 / 486) ≤ b61)))
+    (h103 : 1 ≤ b103 ∧ (103 ∈ P → 104 / 103 ≤ b103 ∧ b103 ≤ 52 / 51 ∧ (b103 = 52 / 51 ∨
+      (∀ p ∈ P, ¬ 103 ∣ p + 1) ∨ 104 / 103 * (824 / 822) ≤ b103)))
+    (h127 : 1 ≤ b127 ∧ (127 ∈ P → 128 / 127 ≤ b127 ∧ b127 ≤ 64 / 63 ∧ (b127 = 64 / 63 ∨
+      (∀ p ∈ P, ¬ 127 ∣ p + 1) ∨ 128 / 127 * (4064 / 4062) ≤ b127))) :
+    ∃ L : Finset ℕ, L ⊆ P ∧ (∀ x ∈ L, ∀ c : ℕ, c.Prime → c ≠ 2 → c ∣ x + 1 → c = z) ∧
+      (2 : ℚ) ≤ (1 + 1 / (2 : ℚ) ^ m) * (((1 + z ^ e : ℕ) : ℚ) / ((z ^ e : ℕ) : ℚ)) *
+        ((8 / 5 * b7 * b31 * b127 * (2048 / 2047)) *
+          ∏ x ∈ L.filter (fun x => z ∣ x + 1), (((x : ℚ) + 1) / ((x : ℚ) - 1))) := by
+  simpa only [mul_one] using table_with_five_weight hP hz hz17 E hzP h5P 1 (by norm_num) (by norm_num)
+    (fun p hp hd => (h5c p hp hd).elim) b7 b13 b31 b61 b103 b127 h7 h13 h31 h61 h103 h127
+
+theorem table_close {m a0 : ℕ} {KK C Z KKb Zb : ℚ} (hm : a0 ≤ m)
     (hmain : (2 : ℚ) ≤ (1 + 1 / (2 : ℚ) ^ m) * KK * (C * Z))
     (hKK0 : 0 ≤ KK) (hKK : KK ≤ KKb) (hC : 0 ≤ C) (hZ0 : 0 ≤ Z) (hZ : Z ≤ Zb)
     (hnum : (1 + 1 / (2 : ℚ) ^ a0) * KKb * (C * Zb) < 2) : False := by
@@ -388,7 +422,7 @@ private theorem table_close {m a0 : ℕ} {KK C Z KKb Zb : ℚ} (hm : a0 ≤ m)
     · exact mul_nonneg (by positivity) (hKK0.trans hKK)
   linarith
 
-private theorem kill_7_13_31 {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
+theorem kill_7_13_31 {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
     (hz : z.Prime)
     (E : (2 ^ m + 1) * (1 + z ^ e) * ∏ p ∈ P, (p + 1) = 2 ^ (m + 1) * z ^ e * ∏ p ∈ P, p)
     (h3 : 3 ∈ P) (h5 : 5 ∈ P) (h7 : 7 ∈ P) (h13 : 13 ∈ P) (h31 : 31 ∈ P) : False := by
@@ -400,7 +434,7 @@ private theorem kill_7_13_31 {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p
       Finset.prod_insert (by decide), Finset.prod_insert (by decide), Finset.prod_singleton]
     norm_num
 
-private theorem kill_7_13_103_127 {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
+theorem kill_7_13_103_127 {m e z : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
     (hz : z.Prime)
     (E : (2 ^ m + 1) * (1 + z ^ e) * ∏ p ∈ P, (p + 1) = 2 ^ (m + 1) * z ^ e * ∏ p ∈ P, p)
     (h3 : 3 ∈ P) (h5 : 5 ∈ P) (h7 : 7 ∈ P) (h13 : 13 ∈ P) (h103 : 103 ∈ P) (h127 : 127 ∈ P) :
