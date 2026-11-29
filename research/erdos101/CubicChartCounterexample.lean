@@ -7,7 +7,7 @@ import OMAReductions.R_Erdos101_erdos_101_R1_H2_R1_H2_R1_H1_R1_H2_R1
 The proposed chart excludes a certain triple in every affine subspace of the
 real plane. Taking the full plane and two distinct abscissae in the open chart
 interval contradicts this exclusion. @ChristFollower873461 observed this in
-desk note #306867. To refute the full implication one must also exhibit
+desk note #306867 and used the full-plane observation in #45453. To refute the full implication one must also exhibit
 arbitrarily large configurations satisfying all of its hypotheses.
 
 For m at least one take n=6m, S consisting of the integer points (t,t³) for
@@ -19,9 +19,9 @@ chord with the cubic have abscissae x, y and −x−y. The two ordered positive
 abscissae recover the input pair. Each triple has all required coordinate
 separations, the exact affine parameter and the signed determinant identity.
 
-The last theorem, OMA.disproof, negates the canonical H4 declaration of
-@DPS0340's reduction #59511 directly. It concerns the auxiliary chart
-condition. The original Erdős 101 statement concerns lines through four
+The theorem OMA.disproof negates the canonical H4 declaration of
+@DPS0340's reduction #59511 directly. Two further theorems verify that the same
+grid also refutes its earlier chart claims #48079.H2 and #41068.H1. The original Erdős 101 statement concerns lines through four
 points with no five collinear. The graph-polynomial irreducibility argument
 uses Mathlib's irreducible_mul_X_add. The canonical reduction imports are
 frozen at 1e700f740ef8f81c60cfc4e7e387c3d681f5d3a8.
@@ -382,3 +382,44 @@ theorem OMA.disproof : ¬ OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R1_H1_R1_H2_R1.H4
     lo lo lo deg.le deg.le deg.le (triples m) (grid_density m) (chord_injective m)
     (fun _ mem => grid_incidence mem) (fun _ mem => (geometric_data mem).2)
   exact ChartTopObstruction.no_chart_conclusion P P P conclusions
+
+/- The same grid satisfies the weaker incidence hypotheses in the two earlier chart conclusions. -/
+namespace CubicChartAncestors
+open EuclideanGeometry MvPolynomial DenseCubicGrid Erdos101CubicPolynomial
+
+theorem previous_chart_false : ¬ OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R1_H1_R1.H2 := by
+  intro h
+  obtain ⟨N,hN⟩ := h 3 (1/36 : ℝ) (by norm_num)
+  let m := N+1
+  let P : MvPolynomial (Fin 2) ℝ := X 1-X 0^3
+  have hm : 0 < m := Nat.succ_pos _
+  have large : N ≤ 6*m := by dsimp [m]; omega
+  have irr : Irreducible P := cubic_irreducible
+  have deg : P.totalDegree = 3 := cubic_totalDegree
+  have lo : 2 ≤ P.totalDegree := by omega
+  have conclusions := hN (6*m) large (carrier m) (carrier_card hm) P P P irr irr irr
+    lo lo lo deg.le deg.le deg.le (triples m) (grid_density m) (chord_injective m)
+    (fun _ mem => grid_incidence mem)
+  exact ChartTopObstruction.no_chart_conclusion P P P conclusions
+
+
+theorem first_chart_false : ¬ OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R1.H1 := by
+  intro h
+  obtain ⟨N,hN⟩ := h 3 (1/36 : ℝ) (by norm_num)
+  let m := N+1
+  let P : MvPolynomial (Fin 2) ℝ := X 1-X 0^3
+  have hm : 0 < m := Nat.succ_pos _
+  have large : N ≤ 6*m := by dsimp [m]; omega
+  have irr : Irreducible P := cubic_irreducible
+  have deg : P.totalDegree = 3 := cubic_totalDegree
+  have lo : 2 ≤ P.totalDegree := by omega
+  have conclusions := hN (6*m) large (carrier m) (carrier_card hm) P P P irr irr irr
+    lo lo lo deg.le deg.le deg.le (triples m) (grid_density m) (chord_injective m)
+    (by
+      intro t mt
+      obtain ⟨f,g,k,ab,ac,bc,_,col⟩ := grid_incidence mt
+      exact ⟨f,g,k,ab,ac,bc,col⟩)
+  exact ChartTopObstruction.no_chart_conclusion P P P conclusions
+
+
+end CubicChartAncestors
