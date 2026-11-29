@@ -11,6 +11,10 @@ product of (1+1/q). Each remaining prime q is 1 modulo 12r. For any k>0
 with 2^k≤12r, their reciprocal sum is at most 1/(6k). Consequently the full
 product is at most (6/5)*exp(1/(6k)).
 
+The sharper harmonic estimate at the end bounds the reciprocal sum by
+(1+log(2r))/(12r). It uses the previously proved reciprocal estimate for
+distinct terms of an arithmetic progression from the work on PR #45717.
+
 The order of 2 modulo q controls the arithmetic progression. The physical
 restriction modulo 3 comes from the previously merged supplier lemmas
 `facts`, `kernel_balance_one` and `setup5` in the canonical ancestry.
@@ -231,3 +235,182 @@ theorem full_product {n r k : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
   exact mul_le_mul_of_nonneg_left (prime_seed_bounds hn hs hr hr3 ha hk fit).2 (by norm_num)
 
 end Erdos1052PrimeSeedWeight
+
+namespace Erdos1052PrimeHarmonicResidues
+
+open Finset
+
+theorem sum_inv_le_harmonic_card (S : Finset ℕ) (hS : ∀ q ∈ S, 0 < q) :
+    (∑ q ∈ S, (q : ℚ)⁻¹) ≤ harmonic S.card := by
+  induction S using Finset.induction_on_max with
+  | empty => simp
+  | @insert a S hlt ih =>
+    have ha : a ∉ S := fun h => (hlt a h).false
+    have hpos : 0 < a := hS a (by simp)
+    have hsub : S ⊆ Ico 1 a := by
+      intro q hq
+      exact mem_Ico.mpr ⟨hS q (by simp [hq]), hlt q hq⟩
+    have hc : S.card + 1 ≤ a := by
+      have := card_le_card hsub
+      simp only [Nat.card_Ico] at this
+      omega
+    rw [sum_insert ha, card_insert_of_notMem ha, harmonic_succ]
+    have hi := ih (fun q hq => hS q (by simp [hq]))
+    have hinv : (a : ℚ)⁻¹ ≤ ((S.card + 1 : ℕ) : ℚ)⁻¹ := by
+      apply (inv_le_inv₀ (by positivity) (by positivity)).2
+      exact_mod_cast hc
+    linarith
+
+theorem reciprocal_residue_bound (Q : Finset ℕ) {d : ℕ} (hd : 0 < d)
+    (hQ : ∀ q ∈ Q, 1 < q ∧ q % (2 * d) = 1) :
+    (∑ q ∈ Q, (q : ℚ)⁻¹) ≤ harmonic Q.card / (2 * d : ℚ) := by
+  let T := Q.image (fun q => q / (2 * d))
+  have hrel (q : ℕ) (hq : q ∈ Q) : 2 * d * (q / (2 * d)) + 1 = q := by
+    have h := Nat.mod_add_div q (2 * d)
+    rw [(hQ q hq).2] at h
+    omega
+  have hpos (q : ℕ) (hq : q ∈ Q) : 0 < q / (2 * d) := by
+    have h := hrel q hq
+    have hbig := (hQ q hq).1
+    by_contra! hh
+    rw [Nat.eq_zero_of_le_zero hh, mul_zero] at h
+    omega
+  have hinj : Set.InjOn (fun q => q / (2 * d)) (Q : Set ℕ) := by
+    intro q hq r hr he
+    change q / (2 * d) = r / (2 * d) at he
+    have hq' := hrel q hq
+    have hr' := hrel r hr
+    rw [he] at hq'
+    omega
+  have htpos : ∀ j ∈ T, 0 < j := by
+    intro j hj
+    obtain ⟨q, hq, rfl⟩ := mem_image.mp hj
+    exact hpos q hq
+  calc
+    (∑ q ∈ Q, (q : ℚ)⁻¹)
+        ≤ ∑ q ∈ Q, (2 * d : ℚ)⁻¹ * ((q / (2 * d) : ℕ) : ℚ)⁻¹ := by
+          apply sum_le_sum
+          intro q hq
+          have hj := hpos q hq
+          have hq0 : 0 < q := lt_trans (by decide : 0 < 1) (hQ q hq).1
+          have hqr := hrel q hq
+          have hle : 2 * (d : ℚ) * ((q / (2 * d) : ℕ) : ℚ) ≤ q := by
+            exact_mod_cast (Nat.le_of_lt (by omega : 2 * d * (q / (2 * d)) < q))
+          rw [← mul_inv]
+          exact (inv_le_inv₀ (by positivity) (by positivity)).2 hle
+    _ = (2 * d : ℚ)⁻¹ * ∑ j ∈ T, (j : ℚ)⁻¹ := by
+          rw [← mul_sum, Finset.sum_image hinj]
+    _ ≤ (2 * d : ℚ)⁻¹ * harmonic T.card := by
+          gcongr
+          exact sum_inv_le_harmonic_card T htpos
+    _ = harmonic Q.card / (2 * d : ℚ) := by
+          rw [show T.card = Q.card from card_image_of_injOn hinj]
+          ring
+
+theorem harmonic_mono_nat {m n : ℕ} (h : m ≤ n) : harmonic m ≤ harmonic n := by
+  unfold harmonic
+  exact sum_le_sum_of_subset_of_nonneg (range_mono h) (fun _ _ _ => by positivity)
+
+end Erdos1052PrimeHarmonicResidues
+
+namespace Erdos1052PrimeBinaryHarmonic
+open Finset
+open scoped Classical
+open Erdos1052BinaryMassTransfer Erdos1052BinarySeedMass
+
+theorem prime_seed_residue {n r : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : ∀ p : ℕ, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=11)
+    (hr : r.Prime) (hr3 : 3<r) (ha : padicValNat 2 n=2*r) :
+    ∀ q ∈ otherBinaryPrimes r, 1<q ∧ q%(12*r)=1 := by
+  intro q hq
+  obtain ⟨hq5,hm⟩ := mem_erase.mp hq
+  obtain ⟨prime,dv,_⟩ := Nat.mem_primeFactors.mp hm
+  have q2 := prime.two_le
+  have four := PrimeBinaryOrder.four_mul_dvd hr hr3 prime hq5 dv
+  have low := Nat.le_of_dvd (by omega : 0<q-1) four
+  obtain ⟨j,hj⟩ := hr.odd_of_ne_two (by omega)
+  have ban := Erdos1052PhysicalBinarySeed.forbidden_binary_prime hn hs
+    (by omega) q prime (by omega) hq5 (by omega) (by simpa only [ha] using dv)
+  have not3 : ¬3∣q := fun h => (by omega : q≠3)
+    ((Nat.prime_dvd_prime_iff_eq (by decide) prime).mp h).symm
+  have notnext : ¬3∣q+1 := fun h => ban (Or.inl h)
+  have good : 3∣q-1 := by omega
+  obtain ⟨v,hv⟩ := PrimeBinaryOrder.twelve_mul_dvd hr hr3 prime hq5 dv good
+  have form : q=12*r*v+1 := by omega
+  refine ⟨prime.one_lt, ?_⟩
+  rw [form, Nat.add_mod, Nat.mul_mod]
+  simp [Nat.mod_eq_of_lt (by omega : 1<12*r)]
+
+theorem prime_seed_harmonic_bounds {n r k : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : ∀ p : ℕ, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=11)
+    (hr : r.Prime) (hr3 : 3<r) (ha : padicValNat 2 n=2*r)
+    (hk : 0<k) (fit : 2^k≤12*r) :
+    (∑ q ∈ otherBinaryPrimes r, (1:ℝ)/q) ≤ (harmonic (2*r/k) : ℝ)/(12*r) ∧
+    (∏ q ∈ otherBinaryPrimes r, (1+(1:ℝ)/q)) ≤
+      Real.exp ((harmonic (2*r/k) : ℝ)/(12*r)) := by
+  have res := prime_seed_residue hn hs hr hr3 ha
+  have large (q : ℕ) (hq : q∈otherBinaryPrimes r) : 12*r≤q := by
+    have h := res q hq
+    by_contra! hh
+    rw [Nat.mod_eq_of_lt hh] at h
+    omega
+  have budget := card_budget (by omega : 0<2*r) (otherBinaryPrimes r)
+    (erase_subset _ _) (fun q hq => fit.trans (large q hq))
+  have hc : (otherBinaryPrimes r).card ≤ 2*r/k :=
+    (Nat.le_div_iff_mul_le hk).mpr (by simpa only [Nat.mul_comm] using budget)
+  have rat := Erdos1052PrimeHarmonicResidues.reciprocal_residue_bound (otherBinaryPrimes r)
+    (d := 6*r) (by omega) (fun q hq => ⟨(res q hq).1,
+      by simpa only [show 2*(6*r)=12*r by omega] using (res q hq).2⟩)
+  have harm := Erdos1052PrimeHarmonicResidues.harmonic_mono_nat hc
+  have realbound : (∑ q ∈ otherBinaryPrimes r, (1:ℝ)/q) ≤
+      (harmonic (2*r/k) : ℝ)/(12*r) := by
+    have total : (∑ q ∈ otherBinaryPrimes r, (q:ℚ)⁻¹) ≤
+        harmonic (2*r/k)/(12*r:ℚ) := by
+      calc
+        _ ≤ harmonic (otherBinaryPrimes r).card/(2*(6*r):ℚ) := by
+          simpa only [Nat.cast_mul, Nat.cast_ofNat] using rat
+        _ = harmonic (otherBinaryPrimes r).card/(12*r:ℚ) := by ring
+        _ ≤ harmonic (2*r/k)/(12*r:ℚ) := div_le_div_of_nonneg_right harm (by positivity)
+    have hreal : ((∑ q ∈ otherBinaryPrimes r, (q:ℚ)⁻¹) : ℝ) ≤
+        ((harmonic (2*r/k)/(12*r:ℚ)) : ℝ) := by exact_mod_cast total
+    push_cast at hreal
+    simpa only [one_div] using hreal
+  exact ⟨realbound, (Real.prod_one_add_le_exp_sum _ (f := fun q : ℕ => (1:ℝ)/q)
+    (by intro q; positivity)).trans (Real.exp_le_exp.mpr realbound)⟩
+
+theorem prime_seed_log_bounds {n r : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : ∀ p : ℕ, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=11)
+    (hr : r.Prime) (hr3 : 3<r) (ha : padicValNat 2 n=2*r) :
+    (∑ q ∈ otherBinaryPrimes r, (1:ℝ)/q) ≤ (1+Real.log (2*r))/(12*r) ∧
+    (∏ q ∈ otherBinaryPrimes r, (1+(1:ℝ)/q)) ≤
+      Real.exp ((1+Real.log (2*r))/(12*r)) := by
+  obtain ⟨hsum,hprod⟩ := prime_seed_harmonic_bounds (k := 1) hn hs hr hr3 ha
+    (by decide) (by simp; omega)
+  simp only [Nat.div_one] at hsum hprod
+  have hlog : (harmonic (2*r) : ℝ)/(12*r) ≤ (1+Real.log (2*r))/(12*r) := by
+    have h := harmonic_le_one_add_log (2*r)
+    push_cast at h
+    exact div_le_div_of_nonneg_right h (by positivity)
+  exact ⟨hsum.trans hlog, hprod.trans (Real.exp_le_exp.mpr hlog)⟩
+
+theorem full_product_harmonic {n r k : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hs : ∀ p : ℕ, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=11)
+    (hr : r.Prime) (hr3 : 3<r) (ha : padicValNat 2 n=2*r)
+    (hk : 0<k) (fit : 2^k≤12*r) :
+    Finset.prod (2^(2*r)+1).primeFactors (fun q : ℕ => 1+(1:ℝ)/q) ≤
+      (6/5)*Real.exp ((harmonic (2*r/k) : ℝ)/(12*r)) := by
+  have odd := hr.odd_of_ne_two (by omega)
+  have dvd : 5∣2^(2*r)+1 := by
+    simpa only [show (2:ℕ)^2=4 by decide,pow_mul,one_pow] using
+      odd.nat_add_dvd_pow_add_pow 4 1
+  have mem : 5∈(2^(2*r)+1).primeFactors :=
+    Nat.mem_primeFactors.mpr ⟨by decide,dvd,by positivity⟩
+  have split := Finset.mul_prod_erase (2^(2*r)+1).primeFactors
+    (fun q : ℕ => 1+(1:ℝ)/q) mem
+  rw [←split]
+  change (1+(1:ℝ)/5)*(∏ q ∈ otherBinaryPrimes r, (1+(1:ℝ)/q)) ≤ _
+  rw [show (1+(1:ℝ)/5) = 6/5 by norm_num]
+  exact mul_le_mul_of_nonneg_left
+    (prime_seed_harmonic_bounds hn hs hr hr3 ha hk fit).2 (by norm_num)
+
+end Erdos1052PrimeBinaryHarmonic
