@@ -12,7 +12,9 @@ On @CataP97's #52004 fixed-five branch, the seed-divisibility lemma from
 @yuka30240 transfers these witnesses to the unitary perfect number. An
 exceptional seed prime p>5 with fewer than two seed primes above 4p must
 be at least 65537. If 1093 itself is repeated, the seed forces at least
-eight repeated primes. The finite cutoff below 65536 is checked in Lean.
+eight repeated primes. In the residue class 5 modulo 8, counting only the
+larger repeated seed primes yields the lower bound 65541. The finite
+cutoff below 65536 is checked in Lean.
 -/
 namespace FixedFivePowerLayers
 
@@ -371,5 +373,67 @@ theorem sparse_tail_cutoff {n p : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
   have hw := sparse_tail_forces_wieferich hn ha hp h5 hex htail
   obtain rfl : p=1093 := FixedFiveCutoff.checked h5 hfour (by omega) hw
   exact (not_lt_of_ge (tail_of_1093 hn hseed)) htail
+
+end FixedFivePowerLayers
+
+namespace FixedFivePowerLayers
+open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H3_R1_H1_R1_H2_R1_H2_R1_H1_R1
+open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (one_add_pow_dvd_of_odd_mul)
+
+/-- For primes 5 modulo 8 dividing the binary exponent, both larger witnesses
+lie in the repeated-prime set by the original fixed-five support condition. -/
+theorem repeated_tail_of_dvd {a p : ℕ} {S : Finset ℕ}
+    (ha : a%4=2) (hp : p.Prime) (h5 : 5<p) (hp8 : p%8=5) (hd : p∣a)
+    (hS : ∀ q, q.Prime → q%3=2 → q∣2^a+1 → q=5 ∨ q∈S) :
+    2 ≤ (S.filter (fun q => 4*p<q ∧ q%3=2 ∧ q∣2^a+1)).card := by
+  have ho := hp.odd_of_ne_two (by omega)
+  have split := AurifLift.lift_pair (D:=p^0) (by simp) (Or.inl hp8)
+  obtain ⟨q,r,hqr,hq,hr⟩ := (AllPrimeLayers.extract hp ho split).2 h5
+  have hres := AllPrimeLayers.mod_of_dvd_two_mod_four hd (Nat.odd_iff.mp ho) ha
+  have hseed : 2^(2*(p^0*p))+1 ∣ 2^a+1 := by
+    simpa only [pow_zero,one_mul,add_comm 1] using one_add_pow_dvd_of_odd_mul (z:=2) hres
+  have mem {v : ℕ} (h : v.Prime ∧ v≠2 ∧ v≠5 ∧ v%3=2 ∧
+      v∣2^(2*(p^0*p))+1 ∧ ¬v∣2^(2*p^0)+1) :
+      v ∈ S.filter (fun q => 4*p<q ∧ q%3=2 ∧ q∣2^a+1) := by
+    obtain ⟨hv,h2,hv5,h3,hn,hold⟩ := h
+    have large : 4*p ∣ v-1 := by
+      simpa using AurifPrimitive.layer_modulus (j:=0) hp hv h2 hn hold
+    have hvlo := hv.two_le
+    have := Nat.le_of_dvd (by omega : 0<v-1) large
+    have hdv := hn.trans hseed
+    exact Finset.mem_filter.mpr ⟨(hS v hv h3 hdv).resolve_left hv5,by omega,h3,hdv⟩
+  exact Finset.one_lt_card_iff.mpr ⟨q,r,mem hq,mem hr,hqr⟩
+
+/-- In residue class 5 modulo 8, counting only the larger repeated seed primes
+already forces both the Wieferich condition and a lower bound of 65541. -/
+theorem sparse_repeated_tail {a p : ℕ} {S : Finset ℕ} (ha : a%4=2)
+    (hp : p.Prime) (h5 : 5<p) (hp8 : p%8=5) (hbase : p∈S) (hs5 : 5∈S)
+    (hseed : p∣2^a+1) (hex : p∣a ∨ p^2∣2^(p-1)-1)
+    (hS : ∀ q, q.Prime → q%3=2 → q∣2^a+1 → q=5 ∨ q∈S)
+    (ht : (S.filter (fun q => 4*p<q ∧ q%3=2 ∧ q∣2^a+1)).card<2) :
+    65541 ≤ p ∧ p^2∣2^(p-1)-1 := by
+  have hw := hex.resolve_left (fun hd => (not_lt_of_ge (repeated_tail_of_dvd ha hp h5 hp8 hd hS)) ht)
+  refine ⟨?_,hw⟩
+  by_contra! hl
+  have hp1093 : p=1093 := FixedFiveCutoff.checked h5 (by omega) (by omega) hw
+  subst p
+  exact (not_lt_of_ge (eight_repeated_of_1093 hbase hseed hs5 hS).2) ht
+
+/-- With at most seven repeated primes, the finite Wieferich exception disappears
+throughout the interval. Every exceptional prime there divides the binary exponent. -/
+theorem small_exceptional_divides_exponent {a p : ℕ} {S : Finset ℕ} (ha : a%4=2)
+    (hp : p.Prime) (h5 : 5<p) (hlt : p<65536) (hbase : p∈S) (hs5 : 5∈S)
+    (hseed : p∣2^a+1) (hex : p∣a ∨ p^2∣2^(p-1)-1)
+    (hS : ∀ q, q.Prime → q%3=2 → q∣2^a+1 → q=5 ∨ q∈S) (hcard : S.card ≤ 7) :
+    p∣a ∧ ¬p^2∣2^(p-1)-1 := by
+  have hfour := OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1_H3_R1_H2_R1.seed_prime_mod_four
+    (by omega : 0<a) (by omega : a%2=0) hp hseed
+  have hnw : ¬p^2∣2^(p-1)-1 := by
+    intro hw
+    have he := FixedFiveCutoff.checked h5 hfour hlt hw
+    subst p
+    have := (eight_repeated_of_1093 hbase hseed hs5 hS).1
+    omega
+  exact ⟨hex.resolve_right hnw,hnw⟩
 
 end FixedFivePowerLayers
