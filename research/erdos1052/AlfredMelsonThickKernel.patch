@@ -1,0 +1,48 @@
+--- LeadThickKernelCertificate.lean
++++ LeadThickKernelCertificate.fixed.lean
+@@ -327,7 +327,7 @@
+       rcases hCover r hr hr2 hrd with hrP | hrS
+       · exact hlarge.trans (hedge.2 r hrP hrd)
+       · exact hFloor r hrS
+-    have hrle : r≤m := Nat.le_of_dvd (by omega) hrm
++    have hrle : r ≤ m := Nat.le_of_dvd (by omega) hrm
+     omega
+   let k := m.factorization 2
+   have heq : m=2^k := by
+@@ -4631,9 +4631,9 @@
+         hFloor8 hBudget8 (by norm_num)
+       have hQ := kernel_weight_reserved hPrime hcard h6841 hBudget8
+       apply generic_finish hBranch D.kernel_pos D.balance ha
+-        (by simpa [budgetReciprocal, lower] using hC)
+-        (by simpa [budgetReciprocal] using hBudget8) hQ
+-        (by simpa [lower, budgetReciprocal, threshold] using reserved_numeric) hCompat
++        (by convert hC using 1 <;> norm_num [budgetReciprocal, lower])
++        (by convert hBudget8 using 1 <;> norm_num [budgetReciprocal]) hQ
++        (by convert reserved_numeric using 1 <;> norm_num [lower, budgetReciprocal, threshold]) hCompat
+       exact OMA.R_Erdos1052_erdos_1052_R1_H2_R1.tail_bound
+     · have hBranch := branch_facts D .low hFloor8
+         (fun r hr _ => hFloor8 r hr)
+@@ -4641,9 +4641,9 @@
+         hFloor8 hBudget8 (by norm_num)
+       have hQ := kernel_weight_unreserved hPrime hFloor8 hcard h6841 hBudget8
+       apply generic_finish hBranch D.kernel_pos D.balance ha
+-        (by simpa [budgetReciprocal, lower] using hC)
+-        (by simpa [budgetReciprocal] using hBudget8) hQ
+-        (by simpa [lower, budgetReciprocal, threshold] using unreserved_numeric) hCompat
++        (by convert hC using 1 <;> norm_num [budgetReciprocal, lower])
++        (by convert hBudget8 using 1 <;> norm_num [budgetReciprocal]) hQ
++        (by convert unreserved_numeric using 1 <;> norm_num [lower, budgetReciprocal, threshold]) hCompat
+       exact OMA.R_Erdos1052_erdos_1052_R1_H2_R1.tail_bound
+   · have h9 : 9 ≤ S.card := by
+       clear * - h8 hcard
+@@ -4655,7 +4655,7 @@
+       hFloor9 hBudget9 (by norm_num)
+     have hQ := kernel_weight_many hPrime hFloor9 h20 hBudget9
+     apply generic_finish hBranch D.kernel_pos D.balance ha
+-      (by simpa [budgetReciprocal, lower] using hC)
+-      (by simpa [budgetReciprocal] using hBudget9) hQ
+-      (by simpa [lower, budgetReciprocal, threshold] using many_numeric) hCompat
++      (by convert hC using 1 <;> norm_num [budgetReciprocal, lower])
++      (by convert hBudget9 using 1 <;> norm_num [budgetReciprocal]) hQ
++      (by convert many_numeric using 1 <;> norm_num [lower, budgetReciprocal, threshold]) hCompat
+     exact OMA.R_Erdos1052_erdos_1052_R1_H2_R1.tail_bound
