@@ -287,3 +287,99 @@ theorem high_donor_seed_dichotomy {n q : ℕ} (hn : Erdos1052.IsUnitaryPerfect n
     exact Or.inr ⟨r,hr,h4,hv,hdiv,p,hp,hle,by omega,hseed⟩
 
 end OddThreeDonors
+
+namespace EvenThreeDonors
+open Finset
+open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1
+
+/-- When the ternary exponent is four modulo eight, the successor of 41
+already supplies 7. This rules out 13 and every simple successor divisible by
+13, including the prime 511757 in the high ternary progression. -/
+theorem no_thirteen_successor {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hS : ∀ p, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=3) (he : n.factorization 3%8=4) :
+    13∉n.primeFactors ∧ ∀ q∈n.primeFactors, 3<q → ¬13∣q+1 := by
+  classical
+  have simple : ∀ q∈n.primeFactors, q≠2 → q≠3 → n.factorization q=1 := by
+    intro q hq h2 h3
+    have prime := Nat.prime_of_mem_primeFactors hq
+    have pos := prime.factorization_pos_of_dvd hn.2.ne' (Nat.dvd_of_mem_primeFactors hq)
+    by_contra! h
+    apply h3 ((hS q).mp ⟨prime,h2,(prime.pow_dvd_iff_le_factorization hn.2.ne').mpr (by omega)⟩)
+  have d3 : 3∣n := (dvd_pow_self 3 (by decide : 2≠0)).trans ((hS 3).mpr rfl).2.2
+  have m3 := Nat.mem_primeFactors.mpr ⟨Nat.prime_three,d3,hn.2.ne'⟩
+  let P := (n.primeFactors.erase 2).filter (fun r => r∉({3}:Finset ℕ))
+  obtain ⟨hp,E⟩ := kernel_balance_one hn m3 (by decide) simple
+  change ∀ q∈P, q.Prime ∧ q≠2 at hp
+  obtain ⟨closure,_,uniq,_,_,_,core,_⟩ := facts hp
+    (prime_dvd_prime_pow (e:=n.factorization 3) Nat.prime_three) E
+  have h41 := OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H3_R1_H1_R1_H1_R1_H2_R1.dvd_41_three_pow he
+  have m41 := core 41 (by decide) (by decide) (by decide) h41
+  have no13 : 13∉P := by
+    intro h13
+    have eq := uniq 7 (by decide) (by decide) (by decide) 13 h13 41 m41 (by decide) (by decide)
+    omega
+  have inP {q : ℕ} (hq : q∈n.primeFactors) (h3 : 3<q) : q∈P :=
+    mem_filter.mpr ⟨mem_erase.mpr ⟨by omega,hq⟩,by simp; omega⟩
+  exact ⟨fun h => no13 (inP h (by decide)),fun q hq h3 d =>
+    no13 (closure 13 (by decide) (by decide) (by decide) q (inP hq h3) d)⟩
+
+theorem no_high_511757 {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hS : ∀ p, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=3) (he : n.factorization 3%8=4) :
+    511757∉n.primeFactors := fun h =>
+  (no_thirteen_successor hn hS he).2 511757 h (by decide) (by decide)
+
+end EvenThreeDonors
+
+namespace EvenThreeDonors
+open OddThreeDonors
+
+/-- The first possible prime source of the prime 314927 is at least 1889561. -/
+theorem first_source_lower_bound {r : ℕ} (hp : r.Prime) (lo : 4*314927≤r+1) (hd : 314927∣r+1) :
+    1889561≤r := by
+  have ho := Nat.odd_iff.mp (hp.odd_of_ne_two (by omega))
+  have hbad : r≠1259707 := by
+    rintro rfl
+    exact Nat.not_prime_of_dvd_of_lt (m:=241) (by decide) (by decide) (by decide) hp
+  obtain ⟨j,hj⟩ := hd
+  by_cases large : 6≤j
+  · have h := Nat.mul_le_mul_left 314927 large
+    rw [←hj] at h
+    exact Nat.le_of_succ_le_succ h
+  have small : j<6 := lt_of_not_ge large
+  interval_cases j <;> norm_num at hj <;> omega
+
+/-- The seed dichotomy for a high ternary donor holds for every binary
+exponent. An off-seed donor forces a seed factor of at least 1889561. -/
+theorem parity_free_high_seed {n q : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
+    (hS : ∀ p, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=3) (hq : q∈n.primeFactors)
+    (he : n.factorization 3%8=4) (hd : 19683∣q+1) :
+    (590489≤q ∧ (q∣2^(padicValNat 2 n)+1 ∨ q∣3^(n.factorization 3)+1)) ∨
+    (∃ r∈n.primeFactors, 1889561≤r ∧ n.factorization r=1 ∧ q∣r+1 ∧
+      ∃ p∈n.primeFactors, r≤p ∧ (p∣2^(padicValNat 2 n)+1 ∨ p∣3^(n.factorization 3)+1)) := by
+  have hp := Nat.prime_of_mem_primeFactors hq
+  have hc := high_donor_classification hp hd
+  have hmin := high_donor_minimum hp hd
+  have hn511 : q≠511757 := by rintro rfl; exact no_high_511757 hn hS he hq
+  by_cases hs : q∣2^(padicValNat 2 n)+1 ∨ q∣3^(n.factorization 3)+1
+  · refine Or.inl ⟨?_,hs⟩
+    rcases hc with h | h | h | h
+    · exact h
+    · subst q
+      have bad := Erdos1052HighDonorSeeds.exclude_314927 (padicValNat 2 n) (n.factorization 3)
+      exact False.elim (hs.elim bad.1 bad.2)
+    · subst q
+      have bad := Erdos1052HighDonorSeeds.exclude_472391 (padicValNat 2 n) (n.factorization 3)
+      exact False.elim (hs.elim bad.1 bad.2)
+    · contradiction
+  · obtain ⟨r,hr,h4,hv,hdiv⟩ := nonseed_donor_growth hn hS hq (by omega) (by omega)
+      (not_or.mp hs).1 (not_or.mp hs).2
+    have large : 1889561≤r := by
+      by_cases hqbig : 472391≤q
+      · omega
+      have hqsmall : q=314927 := by omega
+      subst q
+      exact first_source_lower_bound (Nat.prime_of_mem_primeFactors hr) h4 hdiv
+    obtain ⟨p,hp,hpbig,seed⟩ := seed_at_least hn hS hr (by omega)
+    exact Or.inr ⟨r,hr,large,hv,hdiv,p,hp,hpbig,seed⟩
+
+end EvenThreeDonors
