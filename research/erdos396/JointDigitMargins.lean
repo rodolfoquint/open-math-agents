@@ -16,7 +16,10 @@ The representative p^m − 1 attains the maximum possible margin,
 m minus the exponent of p in L!. Finite sets of safe choices glue by the
 Chinese remainder theorem, and their exact class counts multiply. For an odd
 prime, even a further coprime constraint on the high digits preserves the
-local safety criterion: arbitrarily far lifts attain the same minimum margin.
+local safety criterion because arbitrarily far lifts attain the same minimum
+margin. At 2, a finite binary digit-weight test handles general progressions.
+For length 19, exactly 384 classes modulo 3^8 * 5^3 pay both 3 and 5 at
+every eligible lift.
 
 In the opposite direction, any arithmetic progression of starting points
 contains arbitrarily distant runs of L failing endpoints. One prime above any
@@ -1347,6 +1350,538 @@ theorem safe_prime_power_count (S : Finset ℕ) (m : ℕ → ℕ) (L : ℕ)
 
 end Erdos396CRTProductCount
 
+/-! Exact counts of progression classes that pay every prime in a finite odd
+set at every eligible lift. The bound L < p^(m p) is explicit for each prime.
+No claim of simultaneous payment at all primes is made. -/
+
+namespace Erdos396OddSafeLiftCount
+
+open Finset Erdos396JointDigits Erdos396DigitDistribution
+open scoped Classical
+
+/-- Dividing the product period by its designated p-power leaves exactly the
+product over the other primes, which is coprime to p. -/
+theorem coprime_product_quotient (S : Finset ℕ) (m : ℕ → ℕ)
+    (hp : ∀ p ∈ S, p.Prime) {p : ℕ} (hps : p ∈ S) :
+    p.Coprime ((∏ q ∈ S, q ^ m q) / p ^ m p) := by
+  rw [← mul_prod_erase S (fun q => q ^ m q) hps,
+    Nat.mul_div_cancel_left _ (pow_pos (hp p hps).pos _)]
+  apply Nat.coprime_prod_right_iff.mpr
+  intro q hq
+  obtain ⟨hqp, hqs⟩ := mem_erase.mp hq
+  exact ((Nat.coprime_primes (hp p hps) (hp q hqs)).mpr hqp.symm).pow_right _
+
+/-- Exact count of wholly safe progression classes as a product of local
+safe-prefix counts. Oddness is needed for the converse local classification. -/
+theorem wholly_safe_count (S : Finset ℕ) (m : ℕ → ℕ) (L : ℕ)
+    (hp : ∀ p ∈ S, p.Prime) (hodd : ∀ p ∈ S, 2 < p)
+    (hL : ∀ p ∈ S, L < p ^ m p) :
+    ((range (∏ p ∈ S, p ^ m p)).filter fun r =>
+      ∀ p ∈ S, ∀ t : ℕ, L ≤ r + t * ∏ q ∈ S, q ^ m q →
+        0 ≤ margin p (r + t * ∏ q ∈ S, q ^ m q) L).card =
+      ∏ p ∈ S, ((range (p ^ m p)).filter fun x =>
+        L ≤ x ∧ 0 ≤ margin p x L).card := by
+  have hQ : 0 < ∏ p ∈ S, p ^ m p := prod_pos (fun p h => pow_pos (hp p h).pos _)
+  have local_iff (r p : ℕ) (hps : p ∈ S) :
+      (∀ t : ℕ, L ≤ r + t * ∏ q ∈ S, q ^ m q →
+        0 ≤ margin p (r + t * ∏ q ∈ S, q ^ m q) L) ↔
+      L ≤ r % (p ^ m p) ∧ 0 ≤ margin p (r % (p ^ m p)) L :=
+    odd_progression_local_iff (hp p hps) (hodd p hps) hQ (m p) r L
+      (dvd_prod_of_mem (fun q => q ^ m q) hps)
+      (coprime_product_quotient S m hp hps) (hL p hps)
+  calc
+    _ = ((range (∏ p ∈ S, p ^ m p)).filter fun r =>
+        ∀ p ∈ S, L ≤ r % (p ^ m p) ∧ 0 ≤ margin p (r % (p ^ m p)) L).card := by
+      congr 1
+      apply filter_congr
+      intro r _
+      constructor
+      · intro h p hps
+        exact (local_iff r p hps).mp (h p hps)
+      · intro h p hps
+        exact (local_iff r p hps).mpr (h p hps)
+    _ = _ := Erdos396CRTProductCount.safe_prime_power_count S m L hp
+
+/-- The actual wholly safe class count is exactly a product of finite digit-DP
+sums, with the factorial row demand included in every target shift. -/
+theorem wholly_safe_count_dp (S : Finset ℕ) (m : ℕ → ℕ) (L : ℕ)
+    (hp : ∀ p ∈ S, p.Prime) (hodd : ∀ p ∈ S, 2 < p)
+    (hL : ∀ p ∈ S, L < p ^ m p) :
+    ((range (∏ p ∈ S, p ^ m p)).filter fun r =>
+      ∀ p ∈ S, ∀ t : ℕ, L ≤ r + t * ∏ q ∈ S, q ^ m q →
+        0 ≤ margin p (r + t * ∏ q ∈ S, q ^ m q) L).card =
+      ∏ p ∈ S, ∑ z ∈ Icc (0 : ℤ) (m p : ℤ),
+        distribution p (carryBorrowStep p) (carryBorrowReward p) carryBorrowAccept
+          (m p) (L, 0, 0) (z + factorialVal p L) := by
+  rw [wholly_safe_count S m L hp hodd hL]
+  apply prod_congr rfl
+  intro p hps
+  rw [count_safe_classes (hp p hps) (m p) L (hL p hps)]
+  congr 1
+  apply filter_congr
+  intro x hx
+  exact (safe_residue_iff (hp p hps) (m p) x L (mem_range.mp hx) (hL p hps)).symm
+
+end Erdos396OddSafeLiftCount
+
+/-! Binary folding modulo an odd modulus. The valuation of the central
+binomial coefficient is the binary digit sum. Folding radix-2^d blocks preserves
+the residue when 2^d = 1 modulo M and cannot increase this valuation. -/
+
+namespace Erdos396BinaryFold
+
+def weight (n : ℕ) : ℕ := (Nat.centralBinom n).factorization 2
+
+theorem weight_add_factorial (n : ℕ) : weight n + n.factorial.factorization 2 = n := by
+  have hmul : Nat.centralBinom n * n.factorial * n.factorial = (2 * n).factorial := by
+    simpa only [Nat.centralBinom, two_mul] using Nat.add_choose_mul_factorial_mul_factorial n n
+  have h := congrArg (fun z : ℕ => z.factorization 2) hmul
+  rw [Nat.factorization_mul
+      (Nat.mul_ne_zero (Nat.centralBinom_pos n).ne' (Nat.factorial_ne_zero _))
+      (Nat.factorial_ne_zero _),
+    Nat.factorization_mul (Nat.centralBinom_pos n).ne' (Nat.factorial_ne_zero _)] at h
+  simp only [Finsupp.add_apply] at h
+  have hf := Nat.factorization_factorial_mul (n := n) Nat.prime_two
+  unfold weight
+  omega
+
+theorem weight_eq_digit_sum (n : ℕ) : weight n = (Nat.digits 2 n).sum := by
+  have hf := Nat.sub_one_mul_factorization_factorial (n := n) Nat.prime_two
+  norm_num only at hf
+  have hs := Nat.digit_sum_le 2 n
+  have hw := weight_add_factorial n
+  omega
+
+theorem weight_add_le (a b : ℕ) : weight (a + b) ≤ weight a + weight b := by
+  have h := congrArg (fun z : ℕ => z.factorization 2)
+    (Nat.add_choose_mul_factorial_mul_factorial a b)
+  have hc : (a + b).choose b ≠ 0 := (Nat.choose_pos (by omega)).ne'
+  rw [Nat.factorization_mul (Nat.mul_ne_zero hc (Nat.factorial_ne_zero _))
+      (Nat.factorial_ne_zero _),
+    Nat.factorization_mul hc (Nat.factorial_ne_zero _)] at h
+  simp only [Finsupp.add_apply] at h
+  have ha := weight_add_factorial a
+  have hb := weight_add_factorial b
+  have hab := weight_add_factorial (a + b)
+  omega
+
+theorem weight_split (d n : ℕ) :
+    weight (n % 2 ^ d) + weight (n / 2 ^ d) = weight n := by
+  rw [weight_eq_digit_sum, weight_eq_digit_sum, weight_eq_digit_sum,
+    Nat.self_mod_pow_eq_ofDigits_take d n (by decide : 2 ≤ 2),
+    Nat.self_div_pow_eq_ofDigits_drop d n (by decide : 2 ≤ 2)]
+  have hlo := Nat.sum_digits_ofDigits_eq_sum (by decide : 1 < 2)
+    (L := (Nat.digits 2 n).take d) ⟨rfl, fun x hx =>
+      Nat.digits_lt_base (by decide) (List.mem_of_mem_take hx)⟩
+  have hhi := Nat.sum_digits_ofDigits_eq_sum (by decide : 1 < 2)
+    (L := (Nat.digits 2 n).drop d) ⟨rfl, fun x hx =>
+      Nat.digits_lt_base (by decide) (List.mem_of_mem_drop hx)⟩
+  rw [hlo, hhi, ← List.sum_append, List.take_append_drop]
+
+theorem fold_weight_le (d n : ℕ) : weight (n % 2 ^ d + n / 2 ^ d) ≤ weight n := by
+  exact (weight_add_le _ _).trans_eq (weight_split d n)
+
+theorem fold_modEq {M d : ℕ} (hperiod : Nat.ModEq M (2 ^ d) 1) (n : ℕ) :
+    Nat.ModEq M n (n % 2 ^ d + n / 2 ^ d) := by
+  have h := (hperiod.mul_left (n / 2 ^ d)).add_right (n % 2 ^ d)
+  simpa only [Nat.mul_one, Nat.one_mul, Nat.mul_comm (n / 2 ^ d), Nat.div_add_mod,
+    Nat.add_comm (n / 2 ^ d)] using h
+
+theorem exists_small_weight_with_pos {M d : ℕ} (hd : 0 < d)
+    (hperiod : Nat.ModEq M (2 ^ d) 1) (n : ℕ) :
+    ∃ v : ℕ, v < 2 ^ d ∧ Nat.ModEq M v n ∧ weight v ≤ weight n ∧
+      (0 < n → 0 < v) := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+      by_cases hn : n < 2 ^ d
+      · exact ⟨n, hn, Nat.ModEq.refl _, le_rfl, fun h => h⟩
+      · have hbase : 2 ≤ 2 ^ d := by
+          simpa using Nat.pow_le_pow_right (by decide : 0 < 2) hd
+        have hq : 0 < n / 2 ^ d := Nat.div_pos (by omega) (by positivity)
+        have heq := Nat.mod_add_div n (2 ^ d)
+        have hmul := Nat.mul_le_mul_right (n / 2 ^ d) hbase
+        have hlt : n % 2 ^ d + n / 2 ^ d < n := by omega
+        obtain ⟨v, hv, hmod, hw, hpos⟩ := ih _ hlt
+        exact ⟨v, hv, hmod.trans (fold_modEq hperiod n).symm,
+          hw.trans (fold_weight_le d n), fun _ => hpos (by omega)⟩
+
+theorem exists_small_weight {M d : ℕ} (hd : 0 < d)
+    (hperiod : Nat.ModEq M (2 ^ d) 1) (n : ℕ) :
+    ∃ v : ℕ, v < 2 ^ d ∧ Nat.ModEq M v n ∧ weight v ≤ weight n := by
+  obtain ⟨v, hv, hmod, hw, _⟩ := exists_small_weight_with_pos hd hperiod n
+  exact ⟨v, hv, hmod, hw⟩
+
+theorem exists_small_minimizer {M d : ℕ} (hd : 0 < d)
+    (hperiod : Nat.ModEq M (2 ^ d) 1) (a : ℕ) :
+    ∃ v : ℕ, v < 2 ^ d ∧ Nat.ModEq M v a ∧
+      ∀ n : ℕ, Nat.ModEq M n a → weight v ≤ weight n := by
+  classical
+  let S := (Finset.range (2 ^ d)).filter (fun v => Nat.ModEq M v a)
+  obtain ⟨v, hv, hmod, _⟩ := exists_small_weight hd hperiod a
+  have hnon : S.Nonempty := ⟨v, Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hv, hmod⟩⟩
+  obtain ⟨w, hw, hmin⟩ := Finset.exists_min_image S weight hnon
+  obtain ⟨hwr, hwa⟩ := Finset.mem_filter.mp hw
+  refine ⟨w, Finset.mem_range.mp hwr, hwa, ?_⟩
+  intro n hna
+  obtain ⟨v, hv, hmod, hweight⟩ := exists_small_weight hd hperiod n
+  exact (hmin v (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hv, hmod.trans hna⟩)).trans hweight
+
+theorem odd_modulus_minimizer {M : ℕ} (hM : Odd M) (a : ℕ) :
+    ∃ v : ℕ, v < 2 ^ M.totient ∧ Nat.ModEq M v a ∧
+      ∀ n : ℕ, Nat.ModEq M n a →
+        (Nat.centralBinom v).factorization 2 ≤ (Nat.centralBinom n).factorization 2 := by
+  have hpos : 0 < M := by obtain ⟨k, hk⟩ := hM; omega
+  exact exists_small_minimizer (Nat.totient_pos.mpr hpos)
+    (Nat.ModEq.pow_totient hM.coprime_two_left) a
+
+theorem odd_modulus_finite_test {M : ℕ} (hM : Odd M) (a budget : ℕ) :
+    (∀ n : ℕ, Nat.ModEq M n a → budget ≤ (Nat.centralBinom n).factorization 2) ↔
+      ∀ n : ℕ, n < 2 ^ M.totient → Nat.ModEq M n a →
+        budget ≤ (Nat.centralBinom n).factorization 2 := by
+  constructor
+  · intro h n _ hn
+    exact h n hn
+  · intro h
+    obtain ⟨v, hv, hmod, hmin⟩ := odd_modulus_minimizer hM a
+    intro n hn
+    exact (h v hv hmod).trans (hmin n hn)
+
+theorem positive_minimizer {M d : ℕ} (hM : 0 < M) (hd : 0 < d)
+    (hperiod : Nat.ModEq M (2 ^ d) 1) (a : ℕ) :
+    ∃ v : ℕ, 0 < v ∧ v < 2 ^ d ∧ Nat.ModEq M v a ∧
+      ∀ n : ℕ, 0 < n → Nat.ModEq M n a → weight v ≤ weight n := by
+  classical
+  let S := (Finset.range (2 ^ d)).filter (fun v => 0 < v ∧ Nat.ModEq M v a)
+  obtain ⟨v, hv, hmod, _, hpos⟩ := exists_small_weight_with_pos hd hperiod (a + M)
+  have hna : Nat.ModEq M (a + M) a := by exact Nat.add_mod_right a M
+  have hvpos : 0 < v := hpos (by omega)
+  have hnon : S.Nonempty := ⟨v, Finset.mem_filter.mpr
+    ⟨Finset.mem_range.mpr hv, hvpos, hmod.trans hna⟩⟩
+  obtain ⟨w, hw, hmin⟩ := Finset.exists_min_image S weight hnon
+  obtain ⟨hwr, hwpos, hwa⟩ := Finset.mem_filter.mp hw
+  refine ⟨w, hwpos, Finset.mem_range.mp hwr, hwa, ?_⟩
+  intro n hn hna
+  obtain ⟨v, hv, hmod, hweight, hpos⟩ := exists_small_weight_with_pos hd hperiod n
+  exact (hmin v (Finset.mem_filter.mpr
+    ⟨Finset.mem_range.mpr hv, hpos hn, hmod.trans hna⟩)).trans hweight
+
+theorem weight_two_pow_mul (d n : ℕ) : weight (2 ^ d * n) = weight n := by
+  have h := weight_split d (2 ^ d * n)
+  simpa [weight, Nat.mul_mod, Nat.mul_div_right, pow_ne_zero] using h.symm
+
+theorem positive_weight_repeats {M d v : ℕ} (hd : 0 < d)
+    (hperiod : Nat.ModEq M (2 ^ d) 1) (hv : 0 < v) (bound : ℕ) :
+    ∃ n : ℕ, bound ≤ n ∧ 0 < n ∧ Nat.ModEq M n v ∧ weight n = weight v := by
+  let n := 2 ^ (d * bound) * v
+  have hbase : 1 < 2 ^ d := by
+    simpa using hd.ne'
+  have hpow : bound < 2 ^ (d * bound) := by
+    rw [pow_mul]
+    exact Nat.lt_pow_self hbase
+  have hmul : 2 ^ (d * bound) ≤ n := Nat.le_mul_of_pos_right _ hv
+  refine ⟨n, by omega, by dsimp [n]; positivity, ?_, ?_⟩
+  · have h := (hperiod.pow bound).mul_right v
+    simpa only [← pow_mul, Nat.one_pow, Nat.one_mul, n] using h
+  · exact weight_two_pow_mul (d * bound) v
+
+theorem odd_modulus_positive_minimizer {M : ℕ} (hM : Odd M) (a : ℕ) :
+    ∃ v : ℕ, 0 < v ∧ v < 2 ^ M.totient ∧ Nat.ModEq M v a ∧
+      (∀ n : ℕ, 0 < n → Nat.ModEq M n a → weight v ≤ weight n) ∧
+      ∀ bound : ℕ, ∃ n : ℕ, bound ≤ n ∧ 0 < n ∧ Nat.ModEq M n a ∧
+        weight n = weight v := by
+  have hm : 0 < M := hM.pos
+  have hd := Nat.totient_pos.mpr hm
+  have hperiod := Nat.ModEq.pow_totient hM.coprime_two_left
+  obtain ⟨v, hv, hsmall, hva, hmin⟩ := positive_minimizer hm hd hperiod a
+  refine ⟨v, hv, hsmall, hva, hmin, ?_⟩
+  intro bound
+  obtain ⟨n, hn, hpos, hmod, hw⟩ := positive_weight_repeats hd hperiod hv bound
+  exact ⟨n, hn, hpos, hmod.trans hva, hw⟩
+
+theorem odd_modulus_positive_finite_test {M : ℕ} (hM : Odd M) (a budget : ℕ) :
+    (∀ n : ℕ, 0 < n → Nat.ModEq M n a → budget ≤ weight n) ↔
+      ∀ n : ℕ, 0 < n → n < 2 ^ M.totient → Nat.ModEq M n a → budget ≤ weight n := by
+  constructor
+  · intro h n hn _ hmod
+    exact h n hn hmod
+  · intro h
+    obtain ⟨v, hv, hsmall, hmod, hmin, _⟩ := odd_modulus_positive_minimizer hM a
+    intro n hn hna
+    exact (h v hv hsmall hmod).trans (hmin n hn hna)
+
+end Erdos396BinaryFold
+
+namespace Erdos396JointDigits
+
+open Erdos396BinaryFold
+
+/-- The binary high-part correction is exactly its binary digit sum. -/
+theorem binary_margin_lift (m x u L : ℕ) (hx : x < 2^m) (hl : L ≤ x) :
+    margin 2 (x+u*2^m) L = margin 2 x L + (weight u : ℤ) := by
+  rw [margin_lift Nat.prime_two m x u L hx hl,
+    Nat.factorization_eq_zero_of_not_dvd (by omega : ¬2 ∣ 2*u+1)]
+  simp [weight]
+
+theorem exists_progression_parameter {u a M : ℕ} (hmod : u ≡ a [MOD M]) (hsize : a ≤ u) :
+    ∃ t : ℕ, u = a+t*M := by
+  obtain ⟨t,ht⟩ := (Nat.modEq_iff_dvd' hsize).mp hmod.symm
+  rw [Nat.mul_comm] at ht
+  exact ⟨t,by omega⟩
+
+/-- Full binary progression test. Positive high parts require only a finite
+weight test below 2^φ(M); zero is tested exactly when the progression starts
+there. This covers the exceptional binary behavior illustrated above. -/
+theorem safe_binary_progression_iff {M : ℕ} (hM : Odd M) (m x L a : ℕ)
+    (hx : x < 2^m) (hl : L < 2^m) :
+    (∀ t : ℕ, L ≤ x+(a+t*M)*2^m → 0 ≤ margin 2 (x+(a+t*M)*2^m) L) ↔
+      L ≤ x ∧ (a=0 → 0 ≤ margin 2 x L) ∧
+        ∀ v : ℕ, 0 < v → v < 2^M.totient → v ≡ a [MOD M] →
+          0 ≤ margin 2 x L + (weight v : ℤ) := by
+  have hd := Nat.totient_pos.mpr hM.pos
+  have period := Nat.ModEq.pow_totient hM.coprime_two_left
+  constructor
+  · intro all
+    have elig : L ≤ x := by
+      by_contra! short
+      obtain ⟨u,hm,hs,hLn,hbad⟩ := short_prefix_deficit_in_progression Nat.prime_two M a m x L
+        a 0 hM.pos hM.coprime_two_left short hl
+      obtain ⟨t,rt⟩ := exists_progression_parameter hm hs
+      have good := all t (rt ▸ hLn)
+      rw [←rt] at good
+      omega
+    refine ⟨elig,?_,?_⟩
+    · rintro rfl
+      simpa using all 0 (by simpa using elig)
+    · intro v hv _ hva
+      obtain ⟨u,hs,_,huv,hw⟩ := positive_weight_repeats hd period hv a
+      obtain ⟨t,rt⟩ := exists_progression_parameter (huv.trans hva) hs
+      have good := all t (by omega)
+      rwa [←rt,binary_margin_lift m x u L hx elig,hw] at good
+  · rintro ⟨elig,hzero,test⟩ t _
+    let u := a+t*M
+    change 0 ≤ margin 2 (x+u*2^m) L
+    rw [binary_margin_lift m x u L hx elig]
+    by_cases h : u=0
+    · have ha : a=0 := by dsimp [u] at h; omega
+      simpa [h,weight] using hzero ha
+    · obtain ⟨v,hv,hmod,hw,hpos⟩ := exists_small_weight_with_pos hd period u
+      have hu : u ≡ a [MOD M] := Nat.add_mul_mod_self_right a t M
+      have hvpaid := test v (hpos (by omega)) hv (hmod.trans hu)
+      omega
+
+/-- Binary counterpart of the odd-prime progression classification, with the
+finite weight condition accounting for the odd part of the period. -/
+theorem binary_progression_local_iff {Q : ℕ} (m r L : ℕ) (hd : 2^m ∣ Q)
+    (hodd : Odd (Q/2^m)) (hl : L < 2^m) :
+    (∀ t : ℕ, L ≤ r+t*Q → 0 ≤ margin 2 (r+t*Q) L) ↔
+      L ≤ r%2^m ∧ (r/2^m=0 → 0 ≤ margin 2 (r%2^m) L) ∧
+        ∀ v : ℕ, 0 < v → v < 2^(Q/2^m).totient → v ≡ r/2^m [MOD Q/2^m] →
+          0 ≤ margin 2 (r%2^m) L + (weight v : ℤ) := by
+  have hP : 0 < 2^m := by positivity
+  have hmul := Nat.div_mul_cancel hd
+  have hn := Nat.mod_add_div r (2^m)
+  have repr (t : ℕ) : r%2^m+(r/2^m+t*(Q/2^m))*2^m = r+t*Q := by
+    rw [Nat.add_mul,Nat.mul_assoc,hmul,←Nat.add_assoc,Nat.mul_comm (r/2^m)]; rw [hn]
+  simpa only [repr] using safe_binary_progression_iff hodd m (r%2^m) L (r/2^m) (Nat.mod_lt _ hP) hl
+
+end Erdos396JointDigits
+
+/-! Exact maximal-score digit recursion. The critical-depth safe-class count is
+an elementary finite product; no simultaneous-prime existence is asserted. -/
+namespace Erdos396JointDigits
+open Finset
+open scoped Classical
+
+/-- Attaining the maximal score forces one carry and no borrow at every step. -/
+theorem score_max_step_iff {p : ℕ} (hp : 0 < p) (m n L c : ℕ) (hc : c ≤ 1) :
+    score p (m+1) n L c 0 = (m+1 : ℕ) ↔
+      carry p (n%p) c = 1 ∧ borrow (n%p) (L%p) 0 = 0 ∧
+        score p m (n/p) (L/p) 1 0 = (m : ℤ) := by
+  have hout := carry_le_one hp (Nat.mod_lt n hp) hc
+  have htail := score_le_digits hp m (n/p) (L/p)
+    (carry p (n%p) c) (borrow (n%p) (L%p) 0) hout
+  rw [score]
+  constructor
+  · intro h
+    have hcarry : carry p (n%p) c = 1 := by omega
+    have hborrow : borrow (n%p) (L%p) 0 = 0 := by omega
+    rw [hcarry,hborrow] at h
+    exact ⟨hcarry,hborrow,by omega⟩
+  · rintro ⟨hcarry,hborrow,htail⟩
+    rw [hcarry,hborrow,htail]
+    push_cast
+    ring
+
+/-- The allowed low digits form one interval. -/
+theorem maximal_digit_iff {p x L c : ℕ} (hp : 0 < p) (hx : x < p) (hc : c ≤ 1) :
+    (carry p x c = 1 ∧ borrow x (L%p) 0 = 0) ↔
+      max (L%p) ((p+1-c)/2) ≤ x := by
+  have hout := carry_le_one hp hx hc
+  have hcarry : carry p x c = 1 ↔ p ≤ 2*x+c := by
+    unfold carry at *
+    have hi : 1 ≤ (2*x+c)/p ↔ 1*p ≤ 2*x+c := Nat.le_div_iff_mul_le hp
+    simp only [Nat.one_mul] at hi
+    omega
+  have hborrow : borrow x (L%p) 0 = 0 ↔ L%p ≤ x := by
+    simp only [borrow,Nat.add_zero]
+    split <;> omega
+  rw [hcarry,hborrow,max_le_iff]
+  omega
+
+def maximalScoreCount (p m L c : ℕ) : ℕ :=
+  ((range (p^m)).filter fun n => score p m n L c 0 = (m:ℤ)).card
+
+theorem maximalScoreCount_zero (p L c : ℕ) : maximalScoreCount p 0 L c = 1 := by
+  simp [maximalScoreCount,score]
+
+/-- At all later positions the incoming carry is one. -/
+theorem maximalScoreCount_succ {p : ℕ} (hp : 0 < p) (m L c : ℕ) (hc : c ≤ 1) :
+    maximalScoreCount p (m+1) L c =
+      (p-max (L%p) ((p+1-c)/2)) * maximalScoreCount p m (L/p) 1 := by
+  classical
+  let t := max (L%p) ((p+1-c)/2)
+  have hcard : ((range p).filter fun x => t ≤ x).card = p-t := by
+    have heq : (range p).filter (fun x => t ≤ x) = Ico t p := by
+      ext x; simp; omega
+    rw [heq,Nat.card_Ico]
+  unfold maximalScoreCount
+  rw [card_filter,Erdos396DigitDistribution.sum_range_digits hp]
+  calc
+    _ = ∑ x ∈ range p, if t ≤ x then
+        ((range (p^m)).filter fun q => score p m q (L/p) 1 0 = (m:ℤ)).card else 0 := by
+      apply sum_congr rfl
+      intro x hx
+      have hx' := mem_range.mp hx
+      rw [card_filter]
+      have hd (q : ℕ) : (p*q+x)/p=q := by
+        rw [Nat.mul_add_div hp,Nat.div_eq_of_lt hx',Nat.add_zero]
+      have hm (q : ℕ) : (p*q+x)%p=x := by
+        rw [Nat.mul_add_mod,Nat.mod_eq_of_lt hx']
+      by_cases htx : t ≤ x
+      · rw [if_pos htx]
+        apply sum_congr rfl
+        intro q hq
+        congr 1
+        rw [score_max_step_iff hp _ _ _ _ hc,hd,hm]
+        have hgood := (maximal_digit_iff (L:=L) hp hx' hc).mpr htx
+        simp only [hgood.1,hgood.2,true_and]
+      · rw [if_neg htx]
+        apply sum_eq_zero
+        intro q hq
+        rw [if_neg]
+        rw [score_max_step_iff hp _ _ _ _ hc,hd,hm]
+        intro h
+        exact htx ((maximal_digit_iff (L:=L) hp hx' hc).mp ⟨h.1,h.2.1⟩)
+    _ = ((range p).filter fun x => t ≤ x).card *
+        ((range (p^m)).filter fun q => score p m q (L/p) 1 0 = (m:ℤ)).card := by
+      rw [←sum_filter]
+      simp
+    _ = _ := by rw [hcard]
+
+/-- Exact product over the independent allowed digit intervals. -/
+theorem maximalScoreCount_product {p : ℕ} (hp : 0 < p) (m L c : ℕ) (hc : c ≤ 1) :
+    maximalScoreCount p m L c = ∏ j ∈ range m,
+      (p-max ((L/p^j)%p) ((p+1-(if j=0 then c else 1))/2)) := by
+  induction m generalizing L c with
+  | zero => simp [maximalScoreCount_zero]
+  | succ m ih =>
+    rw [maximalScoreCount_succ hp m L c hc,ih _ 1 (by decide),prod_range_succ']
+    simp only [pow_zero,Nat.div_one,ite_true]
+    rw [Nat.mul_comm]
+    congr 1
+    apply prod_congr rfl
+    intro j hj
+    simp only [ite_self,Nat.add_eq_zero_iff,Nat.one_ne_zero,and_false,ite_false,
+      Nat.div_div_eq_div_mul,pow_succ']
+
+/-- A maximal score cannot conceal an initial-window borrow. -/
+theorem score_max_eligible {p : ℕ} (hp : 0 < p) (m n L c : ℕ)
+    (hL : L < p^m) (hc : c ≤ 1) (hs : score p m n L c 0 = (m:ℤ)) : L ≤ n := by
+  induction m generalizing n L c with
+  | zero => simp only [pow_zero] at hL; omega
+  | succ m ih =>
+    obtain ⟨hcarry,hborrow,htail⟩ := (score_max_step_iff hp m n L c hc).mp hs
+    have hLq : L/p < p^m :=
+      (Nat.div_lt_iff_lt_mul hp).mpr (by simpa [pow_succ] using hL)
+    have hhigh := ih (n/p) (L/p) 1 hLq (by decide) htail
+    have hlow : L%p ≤ n%p := by
+      simp only [borrow,Nat.add_zero] at hborrow
+      split at hborrow <;> omega
+    have hm := Nat.mul_le_mul_left p hhigh
+    have hn := Nat.mod_add_div n p
+    have hl := Nat.mod_add_div L p
+    omega
+
+/-- At critical depth, a safe residue is exactly a maximal-score word. -/
+theorem critical_safe_iff {p : ℕ} (hp : p.Prime) (m L x : ℕ)
+    (hL : L<p^m) (hx : x<p^m) (hcrit : L.factorial.factorization p=m) :
+    (∀ u : ℕ, L ≤ x+u*p^m → 0 ≤ margin p (x+u*p^m) L) ↔
+      score p m x L 0 0 = (m:ℤ) := by
+  rw [safe_residue_iff hp m x L hx hL]
+  constructor
+  · rintro ⟨helig,hpaid⟩
+    have heq := score_margin hp m x L hx helig
+    have hbound := score_le_digits hp.pos m x L 0 0 (by decide)
+    simp only [factorialVal,hcrit] at heq
+    unfold margin at hpaid
+    omega
+  · intro hs
+    have helig := score_max_eligible hp.pos m x L 0 hL (by decide) hs
+    refine ⟨helig,?_⟩
+    have heq := score_margin hp m x L hx helig
+    simp only [factorialVal,hcrit] at heq
+    unfold margin
+    omega
+
+/-- Exact number of universally safe residue classes at critical digit depth. -/
+theorem critical_safe_count {p : ℕ} (hp : p.Prime) (m L : ℕ)
+    (hL : L<p^m) (hcrit : L.factorial.factorization p=m) :
+    ((range (p^m)).filter fun x => ∀ u : ℕ, L ≤ x+u*p^m →
+      0 ≤ margin p (x+u*p^m) L).card = ∏ j ∈ range m,
+        (p-max ((L/p^j)%p) ((p+1-(if j=0 then 0 else 1))/2)) := by
+  classical
+  rw [←maximalScoreCount_product hp.pos m L 0 (by decide)]
+  unfold maximalScoreCount
+  congr 1
+  apply filter_congr
+  intro x hx
+  exact critical_safe_iff hp m L x hL (mem_range.mp hx) hcrit
+
+/-- Checked critical-depth count for length nineteen in base 2. -/
+theorem critical_nineteen_base_2 :
+    ((range (2^16)).filter fun x => ∀ u : ℕ, 19 ≤ x+u*2^16 →
+      0 ≤ margin 2 (x+u*2^16) 19).card = 1 := by
+  have hcrit : (19).factorial.factorization 2 = 16 := by
+    rw [Nat.factorization_factorial (by decide : Nat.Prime 2)
+      (show Nat.log 2 19 < 5 by decide)]
+    decide +kernel
+  rw [critical_safe_count (by decide : Nat.Prime 2) 16 19 (by decide) hcrit]
+  decide +kernel
+
+/-- Checked critical-depth count for length nineteen in base 3. -/
+theorem critical_nineteen_base_3 :
+    ((range (3^8)).filter fun x => ∀ u : ℕ, 19 ≤ x+u*3^8 →
+      0 ≤ margin 3 (x+u*3^8) 19).card = 64 := by
+  have hcrit : (19).factorial.factorization 3 = 8 := by
+    rw [Nat.factorization_factorial (by decide : Nat.Prime 3)
+      (show Nat.log 3 19 < 3 by decide)]
+    decide +kernel
+  rw [critical_safe_count (by decide : Nat.Prime 3) 8 19 (by decide) hcrit]
+  decide +kernel
+
+/-- Checked critical-depth count for length nineteen in base 5. -/
+theorem critical_nineteen_base_5 :
+    ((range (5^3)).filter fun x => ∀ u : ℕ, 19 ≤ x+u*5^3 →
+      0 ≤ margin 5 (x+u*5^3) 19).card = 6 := by
+  have hcrit : (19).factorial.factorization 5 = 3 := by
+    rw [Nat.factorization_factorial (by decide : Nat.Prime 5)
+      (show Nat.log 5 19 < 2 by decide)]
+    decide +kernel
+  rw [critical_safe_count (by decide : Nat.Prime 5) 3 19 (by decide) hcrit]
+  decide +kernel
+
+end Erdos396JointDigits
+
 namespace Erdos396SafePrefixCRT
 
 open Finset Erdos396JointDigits
@@ -1386,3 +1921,44 @@ theorem finite_primes_paid_with_failing_run (S : Finset ℕ) (L cutoff : ℕ)
   exact ⟨N,hs,hl,fun p h => (hgood p h).2,hbad⟩
 
 end Erdos396SafePrefixCRT
+
+namespace Erdos396OddSafeLiftCount
+
+open Finset Erdos396JointDigits Erdos396DigitDistribution
+open scoped Classical
+
+/-- Of the 820125 classes modulo 3^8 * 5^3, exactly 384 pay both 3 and 5
+at every eligible length-19 window. -/
+theorem nineteen_three_five :
+    ((range 820125).filter fun r =>
+      ∀ p ∈ ({3,5} : Finset ℕ), ∀ t : ℕ, 19 ≤ r+t*820125 →
+        0 ≤ margin p (r+t*820125) 19).card = 384 := by
+  let S : Finset ℕ := {3,5}
+  let d := fun p : ℕ => if p=3 then 8 else 3
+  have hp : ∀ p ∈ S, p.Prime := by
+    intro p h
+    simp only [S,mem_insert,mem_singleton] at h
+    rcases h with rfl | rfl <;> decide
+  have ho : ∀ p ∈ S, 2 < p := by
+    intro p h
+    simp only [S,mem_insert,mem_singleton] at h
+    omega
+  have hl : ∀ p ∈ S, 19 < p^d p := by
+    intro p h
+    simp only [S,mem_insert,mem_singleton] at h
+    rcases h with rfl | rfl <;> decide
+  have hc := wholly_safe_count_dp S d 19 hp ho hl
+  simp only [S,prod_insert (by decide : 3 ∉ ({5} : Finset ℕ)),prod_singleton,d,
+    ite_true,if_neg (by decide : (5:ℕ)≠3)] at hc
+  rw [count_safe_classes (by decide : Nat.Prime 3) 8 19 (by decide),
+    count_safe_classes (by decide : Nat.Prime 5) 3 19 (by decide),
+    critical_nineteen_base_3, critical_nineteen_base_5] at hc
+  rw [show (3:ℕ)^8*5^3 = 820125 by decide,show (64:ℕ)*6=384 by decide] at hc
+  refine Eq.trans ?_ hc
+  apply congrArg Finset.card
+  have same (P : ℕ → Prop) (i j : DecidablePred P) :
+      @Finset.filter ℕ P i (range 820125) = @Finset.filter ℕ P j (range 820125) := by
+    rw [Subsingleton.elim i j]
+  exact same _ _ _
+
+end Erdos396OddSafeLiftCount
